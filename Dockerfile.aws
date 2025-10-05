@@ -1,0 +1,35 @@
+FROM node:lts-alpine
+
+# 设置国内镜像源
+RUN sed -i 's/dl-cdn.alpinelinux.org/mirrors.aliyun.com/g' /etc/apk/repositories && \
+    npm config set registry https://registry.npmmirror.com
+
+WORKDIR /app
+
+# Copy package files
+COPY package*.json ./
+
+# Install dependencies with China npm mirror
+RUN npm install --ignore-scripts --registry=https://registry.npmmirror.com
+
+# Copy application code
+COPY . .
+
+# Build the application
+RUN npm run build
+
+# 创建非root用户
+RUN addgroup -g 1001 -S mcpuser && \
+    adduser -u 1001 -S mcpuser -G mcpuser && \
+    chown -R mcpuser:mcpuser /app
+
+USER mcpuser
+
+# Expose port for SSE
+EXPOSE 8230
+
+# Disable Docker healthcheck to avoid cloud service startup issues
+HEALTHCHECK NONE
+
+# Run in SSE mode
+CMD ["node", "build/index.js", "-t", "sse", "-p", "8230"]
